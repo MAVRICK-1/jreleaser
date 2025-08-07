@@ -37,6 +37,9 @@ import static org.jreleaser.model.api.signing.Signing.GPG_PASSPHRASE;
 import static org.jreleaser.model.api.signing.Signing.GPG_PUBLIC_KEY;
 import static org.jreleaser.model.api.signing.Signing.GPG_PUBLIC_KEYRING;
 import static org.jreleaser.model.api.signing.Signing.GPG_SECRET_KEY;
+import static org.jreleaser.model.api.signing.Signing.JSIGN_ALIAS;
+import static org.jreleaser.model.api.signing.Signing.JSIGN_KEYSTORE;
+import static org.jreleaser.model.api.signing.Signing.JSIGN_STOREPASS;
 import static org.jreleaser.model.internal.validation.common.Validator.checkProperty;
 import static org.jreleaser.model.internal.validation.common.Validator.resolveActivatable;
 import static org.jreleaser.util.Env.envKey;
@@ -71,16 +74,18 @@ public final class SigningValidator {
         }
 
         boolean cosign = signing.resolveMode() == org.jreleaser.model.Signing.Mode.COSIGN;
+        boolean jsign = signing.resolveMode() == org.jreleaser.model.Signing.Mode.JSIGN;
 
+        String passphraseKey = cosign ? COSIGN_PASSWORD : (jsign ? JSIGN_STOREPASS : GPG_PASSPHRASE);
         String passphrase = checkProperty(context,
-            cosign ? COSIGN_PASSWORD : GPG_PASSPHRASE,
+            passphraseKey,
             "signing.passphrase",
             signing.getPassphrase(),
             new Errors(),
             false);
 
         if (isBlank(passphrase)) {
-            String key = cosign ? COSIGN_PASSWORD : GPG_PASSPHRASE;
+            String key = passphraseKey;
             Environment environment = context.getModel().getEnvironment();
             String dsl = context.getConfigurer().toString();
             String configFilePath = environment.getPropertiesFile().toAbsolutePath().normalize().toString();
@@ -141,6 +146,26 @@ public final class SigningValidator {
                     "signing.cosign.publicKeyFile",
                     signing.getCosign().getPublicKeyFile(),
                     ""));
+        } else if (signing.resolveMode() == org.jreleaser.model.Signing.Mode.JSIGN) {
+            signing.getJsign().setKeystore(
+                checkProperty(context,
+                    JSIGN_KEYSTORE,
+                    "signing.jsign.keystore",
+                    signing.getJsign().getKeystore(),
+                    errors));
+
+            signing.getJsign().setAlias(
+                checkProperty(context,
+                    JSIGN_ALIAS,
+                    "signing.jsign.alias",
+                    signing.getJsign().getAlias(),
+                    errors));
+
+            signing.getJsign().setStorepass(passphrase);
+
+            if (isBlank(signing.getJsign().getStoreType())) {
+                signing.getJsign().setStoreType("PKCS12");
+            }
         } else {
             if (signing.isVerify()) {
                 signing.setPublicKey(
@@ -186,7 +211,8 @@ public final class SigningValidator {
                         signing.getCommand().getPublicKeyring(),
                         ""));
             }
-        } else if (signing.resolveMode() != org.jreleaser.model.Signing.Mode.COSIGN) {
+        } else if (signing.resolveMode() != org.jreleaser.model.Signing.Mode.COSIGN &&
+                   signing.resolveMode() != org.jreleaser.model.Signing.Mode.JSIGN) {
             if (signing.isVerify()) {
                 signing.setPublicKey(
                     checkProperty(context,

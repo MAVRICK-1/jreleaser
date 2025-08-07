@@ -48,6 +48,7 @@ public final class Signing extends AbstractActivatable<Signing> implements Domai
 
     private final Command command = new Command();
     private final Cosign cosign = new Cosign();
+    private final Jsign jsign = new Jsign();
 
     private Boolean armored;
     private Boolean verify;
@@ -125,6 +126,11 @@ public final class Signing extends AbstractActivatable<Signing> implements Domai
         }
 
         @Override
+        public Jsign getJsign() {
+            return jsign.asImmutable();
+        }
+
+        @Override
         public Active getActive() {
             return Signing.this.getActive();
         }
@@ -159,6 +165,7 @@ public final class Signing extends AbstractActivatable<Signing> implements Domai
         this.catalogs = merge(this.catalogs, source.catalogs);
         setCommand(source.command);
         setCosign(source.cosign);
+        setJsign(source.jsign);
     }
 
     public org.jreleaser.model.Signing.Mode resolveMode() {
@@ -292,6 +299,14 @@ public final class Signing extends AbstractActivatable<Signing> implements Domai
         this.cosign.merge(cosign);
     }
 
+    public Jsign getJsign() {
+        return jsign;
+    }
+
+    public void setJsign(Jsign jsign) {
+        this.jsign.merge(jsign);
+    }
+
     @Override
     public Map<String, Object> asMap(boolean full) {
         if (!full && !isEnabled()) return Collections.emptyMap();
@@ -312,6 +327,8 @@ public final class Signing extends AbstractActivatable<Signing> implements Domai
             props.put("command", command.asMap(full));
         } else if (mode == org.jreleaser.model.Signing.Mode.COSIGN) {
             props.put("cosign", cosign.asMap(full));
+        } else if (mode == org.jreleaser.model.Signing.Mode.JSIGN) {
+            props.put("jsign", jsign.asMap(full));
         } else {
             props.put("publicKey", isNotBlank(publicKey) ? HIDE : UNSET);
             props.put("secretKey", isNotBlank(secretKey) ? HIDE : UNSET);
@@ -322,7 +339,9 @@ public final class Signing extends AbstractActivatable<Signing> implements Domai
 
     public String getSignatureExtension() {
         String extension = ".sig";
-        if (mode != org.jreleaser.model.Signing.Mode.COSIGN) {
+        if (mode == org.jreleaser.model.Signing.Mode.JSIGN) {
+            extension = ".jsign";
+        } else if (mode != org.jreleaser.model.Signing.Mode.COSIGN) {
             extension = isArmored() ? ".asc" : ".sig";
         }
 
@@ -567,6 +586,151 @@ public final class Signing extends AbstractActivatable<Signing> implements Domai
             }
 
             return Paths.get(home);
+        }
+    }
+
+    public static class Jsign extends AbstractModelObject<Jsign> implements Domain {
+        private static final long serialVersionUID = -2146935872637499890L;
+
+        private String keystore;
+        private String alias;
+        private String storepass;
+        private String storeType;
+        private String tsaUrl;
+        private String algorithm;
+        private Boolean replace;
+
+        @JsonIgnore
+        private final org.jreleaser.model.api.signing.Signing.Jsign immutable = new org.jreleaser.model.api.signing.Signing.Jsign() {
+            private static final long serialVersionUID = 2894755426879487920L;
+
+            @Override
+            public String getKeystore() {
+                return keystore;
+            }
+
+            @Override
+            public String getAlias() {
+                return alias;
+            }
+
+            @Override
+            public String getStorepass() {
+                return storepass;
+            }
+
+            @Override
+            public String getStoreType() {
+                return storeType;
+            }
+
+            @Override
+            public String getTsaUrl() {
+                return tsaUrl;
+            }
+
+            @Override
+            public String getAlgorithm() {
+                return algorithm;
+            }
+
+            @Override
+            public boolean isReplace() {
+                return Jsign.this.isReplace();
+            }
+
+
+            @Override
+            public Map<String, Object> asMap(boolean full) {
+                return Jsign.this.asMap(full);
+            }
+        };
+
+        public org.jreleaser.model.api.signing.Signing.Jsign asImmutable() {
+            return immutable;
+        }
+
+        @Override
+        public void merge(Jsign source) {
+            this.keystore = merge(this.keystore, source.keystore);
+            this.alias = merge(this.alias, source.alias);
+            this.storepass = merge(this.storepass, source.storepass);
+            this.storeType = merge(this.storeType, source.storeType);
+            this.tsaUrl = merge(this.tsaUrl, source.tsaUrl);
+            this.algorithm = merge(this.algorithm, source.algorithm);
+            this.replace = merge(this.replace, source.replace);
+        }
+
+        public String getKeystore() {
+            return keystore;
+        }
+
+        public void setKeystore(String keystore) {
+            this.keystore = keystore;
+        }
+
+        public String getAlias() {
+            return alias;
+        }
+
+        public void setAlias(String alias) {
+            this.alias = alias;
+        }
+
+        public String getStorepass() {
+            return storepass;
+        }
+
+        public void setStorepass(String storepass) {
+            this.storepass = storepass;
+        }
+
+        public String getStoreType() {
+            return storeType;
+        }
+
+        public void setStoreType(String storeType) {
+            this.storeType = storeType;
+        }
+
+        public String getTsaUrl() {
+            return tsaUrl;
+        }
+
+        public void setTsaUrl(String tsaUrl) {
+            this.tsaUrl = tsaUrl;
+        }
+
+        public String getAlgorithm() {
+            return algorithm;
+        }
+
+        public void setAlgorithm(String algorithm) {
+            this.algorithm = algorithm;
+        }
+
+        public boolean isReplace() {
+            return null != replace && replace;
+        }
+
+        public void setReplace(Boolean replace) {
+            this.replace = replace;
+        }
+
+
+        @Override
+        public Map<String, Object> asMap(boolean full) {
+            Map<String, Object> props = new LinkedHashMap<>();
+
+            props.put("keystore", keystore);
+            props.put("alias", alias);
+            props.put("storepass", isNotBlank(storepass) ? HIDE : UNSET);
+            props.put("storeType", storeType);
+            props.put("tsaUrl", tsaUrl);
+            props.put("algorithm", algorithm);
+            props.put("replace", isReplace());
+
+            return props;
         }
     }
 }

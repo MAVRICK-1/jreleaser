@@ -20,4 +20,8 @@ dependencies {
     api project(':jreleaser-tool-java-sdk')
 
     api "org.bouncycastle:bcpg-jdk18on:$bouncyCastleVersion"
+    api("net.jsign:jsign-core:7.1") {
+        exclude group: 'org.apache.commons', module: 'commons-text'
+        exclude group: 'org.bouncycastle'
+    }
 }

@@ -38,6 +38,9 @@ public interface Signing extends Domain, Activatable {
     String GPG_KEYNAME = "GPG_KEYNAME";
     String GPG_HOMEDIR = "GPG_HOMEDIR";
     String GPG_PUBLIC_KEYRING = "GPG_PUBLIC_KEYRING";
+    String JSIGN_KEYSTORE = "JSIGN_KEYSTORE";
+    String JSIGN_ALIAS = "JSIGN_ALIAS";
+    String JSIGN_STOREPASS = "JSIGN_STOREPASS";
 
     boolean isArmored();
 
@@ -63,6 +66,8 @@ public interface Signing extends Domain, Activatable {
 
     Cosign getCosign();
 
+    Jsign getJsign();
+
     interface Command extends Domain {
         String getExecutable();
 
@@ -83,5 +88,22 @@ public interface Signing extends Domain, Activatable {
         String getPrivateKeyFile();
 
         String getPublicKeyFile();
+    }
+
+    interface Jsign extends Domain {
+        String getKeystore();
+
+        String getAlias();
+
+        String getStorepass();
+
+        String getStoreType();
+
+        String getTsaUrl();
+
+        String getAlgorithm();
+
+        boolean isReplace();
+
     }
 }

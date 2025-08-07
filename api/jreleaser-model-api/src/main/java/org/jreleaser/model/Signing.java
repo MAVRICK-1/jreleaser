@@ -30,7 +30,8 @@ public class Signing {
         MEMORY,
         FILE,
         COMMAND,
-        COSIGN;
+        COSIGN,
+        JSIGN;
 
         public String formatted() {
             return name().toLowerCase(Locale.ENGLISH);

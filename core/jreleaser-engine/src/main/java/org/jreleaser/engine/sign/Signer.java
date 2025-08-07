@@ -37,10 +37,12 @@ import org.jreleaser.model.internal.signing.Signing;
 import org.jreleaser.model.internal.util.Artifacts;
 import org.jreleaser.model.spi.catalog.sbom.SbomCatalogerProcessorHelper;
 import org.jreleaser.sdk.signing.GpgCommandSigner;
+import org.jreleaser.sdk.signing.JsignSigner;
 import org.jreleaser.sdk.signing.SigningUtils;
 import org.jreleaser.sdk.tool.Cosign;
 import org.jreleaser.sdk.tool.ToolException;
 import org.jreleaser.util.Algorithm;
+import org.jreleaser.util.FileType;
 
 import java.io.BufferedInputStream;
 import java.io.IOException;
@@ -82,6 +84,8 @@ public final class Signer {
                 cmdSign(context);
             } else if (context.getModel().getSigning().getMode() == org.jreleaser.model.Signing.Mode.COSIGN) {
                 cosignSign(context);
+            } else if (context.getModel().getSigning().getMode() == org.jreleaser.model.Signing.Mode.JSIGN) {
+                jsignSign(context);
             } else {
                 bcSign(context);
             }
@@ -166,6 +170,30 @@ public final class Signer {
 
         sign(context, files, cosign, privateKeyFile, password);
         verify(context, files, cosign, publicKeyFile);
+    }
+
+    private static void jsignSign(JReleaserContext context) throws SigningException {
+        List<SigningUtils.FilePair> files = collectArtifacts(context, pair -> isWindowsExecutableFile(pair) && SigningUtils.isValid(context.asImmutable(), null, pair));
+        if (files.isEmpty()) {
+            context.getLogger().info(RB.$("signing.no.match"));
+            return;
+        }
+
+        files = files.stream()
+            .filter(SigningUtils.FilePair::isInvalid)
+            .collect(toList());
+
+        if (files.isEmpty()) {
+            context.getLogger().info(RB.$("signing.up.to.date"));
+            return;
+        }
+
+        sign(context, files);
+    }
+
+    private static boolean isWindowsExecutableFile(SigningUtils.FilePair pair) {
+        String fileName = pair.getInputFile().getFileName().toString().toLowerCase();
+        return fileName.endsWith(".msi") || fileName.endsWith(".exe") || fileName.endsWith(".dll");
     }
 
     private static void bcSign(JReleaserContext context) throws SigningException {
@@ -308,6 +336,42 @@ public final class Signer {
     }
 
     private static void sign(JReleaserContext context, List<SigningUtils.FilePair> files) throws SigningException {
+        if (context.getModel().getSigning().getMode() == org.jreleaser.model.Signing.Mode.JSIGN) {
+            jsignSign(context, files);
+        } else {
+            commandSign(context, files);
+        }
+    }
+
+    private static void jsignSign(JReleaserContext context, List<SigningUtils.FilePair> files) throws SigningException {
+        Path signaturesDirectory = context.getSignaturesDirectory();
+
+        try {
+            Files.createDirectories(signaturesDirectory);
+        } catch (IOException e) {
+            throw new SigningException(RB.$("ERROR_signing_create_signature_dir"), e);
+        }
+
+        context.getLogger().debug(RB.$("signing.signing.files"),
+            files.size(), context.relativizeToBasedir(signaturesDirectory));
+
+        JsignSigner jsignSigner = new JsignSigner(context.asImmutable(), context.getModel().getSigning().getJsign().asImmutable());
+
+        for (SigningUtils.FilePair pair : files) {
+            // For jsign, we sign the file in-place
+            jsignSigner.sign(pair.getInputFile(), pair.getInputFile());
+            // Create a marker file to indicate signing was done
+            try {
+                Files.write(pair.getSignatureFile(), 
+                    ("Signed with jsign on " + java.time.LocalDateTime.now()).getBytes());
+            } catch (IOException e) {
+                throw new SigningException(RB.$("ERROR_signing_sign_file", 
+                    context.relativizeToBasedir(pair.getInputFile())), e);
+            }
+        }
+    }
+
+    private static void commandSign(JReleaserContext context, List<SigningUtils.FilePair> files) throws SigningException {
         Path signaturesDirectory = context.getSignaturesDirectory();
 
         try {
@@ -355,10 +419,7 @@ public final class Signer {
         Signing signing = context.getModel().getSigning();
         Path signaturesDirectory = context.getSignaturesDirectory();
 
-        String extension = ".sig";
-        if (signing.getMode() != org.jreleaser.model.Signing.Mode.COSIGN) {
-            extension = signing.isArmored() ? ".asc" : ".sig";
-        }
+        String extension = signing.getSignatureExtension();
 
         if (signing.isFiles()) {
             for (Artifact artifact : Artifacts.resolveFiles(context)) {
